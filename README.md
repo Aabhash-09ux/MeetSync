@@ -1,126 +1,255 @@
-# MeetSync — Real-time Video Meeting App (PERN + WebRTC)
+# MeetSync
 
-A full production-shaped video meeting app:
-
-- **P**ostgres (Neon, serverless) — users, meetings, participants, chat
-- **E**xpress — REST API
-- **R**eact (Vite) — frontend
-- **N**ode — runtime
-- **WebRTC** — peer-to-peer real-time video/audio
-- **Socket.IO** — signaling + real-time chat
-- **Clerk** — auth, user management, subscription billing
+MeetSync is a real-time video meeting application built with React, Node.js, Express, PostgreSQL, Clerk, Socket.IO, and WebRTC. Users can create or join meetings, communicate through video/audio and chat, and collaborate using a shared whiteboard.
 
 ## Features
 
-- Sign up / sign in (Clerk)
-- Create a meeting → get a shareable meeting ID (e.g. `abcd-efgh-ijk`)
-- Join a meeting by ID
-- Pre-join lobby: preview your camera/mic and choose your starting state before entering the call
-- Real-time video + audio calling (WebRTC mesh, P2P — media never touches the server)
-- Mic / camera on-off controls, synced to other participants
-- Screen cast: share your screen mid-call (swaps your outgoing video track, no reconnect)
-- Collaborative whiteboard: draw together in real time, synced per meeting
-- Real-time in-call chat, persisted per meeting
-- Meeting summary on leave: duration, peak participants, downloadable chat transcript
-- Meeting history: past meetings, participants, and chat transcripts
-- Free vs Premium plans enforced server-side (participant caps, meetings/day)
-- Admin panel (`/admin`, gated by `ADMIN_EMAILS`) for viewing all users/meetings platform-wide
-- Plan comparison on the Pricing page (Clerk Billing checkout not wired up yet — see note below)
+- User registration and sign-in using Clerk
+- Create meetings and share meeting IDs
+- Join meetings using a meeting ID
+- Pre-join lobby with camera and microphone preview
+- Peer-to-peer video and audio calls using WebRTC
+- Microphone and camera controls
+- Screen sharing
+- Real-time collaborative whiteboard
+- In-meeting chat with messages stored in PostgreSQL
+- Meeting history, duration and participant information
+- Downloadable chat transcripts
+- Free and Premium subscription limits enforced by the backend
+- Admin dashboard for authorized email addresses
 
-## Project layout
+> **Note:** The Pricing page displays plan information, but Clerk Billing checkout is not yet wired up. WebRTC uses a peer-to-peer mesh architecture. For larger meetings, consider an SFU-based solution such as LiveKit or mediasoup.
 
+## Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, Vite, React Router |
+| Backend | Node.js, Express |
+| Database | PostgreSQL (Neon-compatible) |
+| Authentication | Clerk |
+| Real-time communication | Socket.IO |
+| Audio/video | WebRTC |
+| Styling and icons | CSS, Lucide React |
+
+## Project Structure
+
+```text
+MeetSync/
+├── backend/
+│   ├── src/
+│   │   ├── controllers/
+│   │   ├── db/
+│   │   ├── middleware/
+│   │   ├── routes/
+│   │   ├── socket/
+│   │   └── utils/
+│   ├── .env.example
+│   └── package.json
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── hooks/
+│   │   ├── lib/
+│   │   └── pages/
+│   ├── .env.example
+│   └── package.json
+├── DEPLOY_UPDATES.md
+└── README.md
 ```
-meetsync/
-  backend/     Express API + Socket.IO signaling server
-  frontend/    React (Vite) client
+
+## Requirements
+
+Install the following before running the project:
+
+- Node.js (LTS version recommended)
+- npm
+- A PostgreSQL database (for example, a Neon project)
+- A Clerk application
+
+## Installation and Local Setup
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/YOUR_USERNAME/YOUR_REPOSITORY.git
+cd MeetSync
 ```
 
-## 1. Set up Neon Postgres
+Replace the repository URL and directory name with your own GitHub repository details.
 
-1. Create a free project at https://neon.tech
-2. Copy the connection string (Dashboard → Connection Details)
-3. Put it in `backend/.env` as `DATABASE_URL`
+### 2. Configure the database
 
-## 2. Set up Clerk
+1. Create a PostgreSQL project at [Neon](https://neon.tech/).
+2. Copy the database connection string from the Neon dashboard.
+3. Keep the connection string ready for the backend environment file.
 
-1. Create an app at https://dashboard.clerk.com
-2. Copy the **Publishable key** → `frontend/.env` (`VITE_CLERK_PUBLISHABLE_KEY`)
-3. Copy the **Secret key** → `backend/.env` (`CLERK_SECRET_KEY`)
-4. Enable **Billing** in the Clerk Dashboard, and create two plans:
-   - `free` (default)
-   - `premium` — set its slug to `premium` (or update `CLERK_PREMIUM_PLAN_SLUG`)
-5. Add a webhook endpoint pointing at `https://<your-backend>/api/users/webhook`,
-   subscribed to `user.created`, `user.updated`, `subscription.created`,
-   `subscription.updated`, `subscription.deleted`. Copy the signing secret into
-   `backend/.env` as `CLERK_WEBHOOK_SECRET`.
+### 3. Configure Clerk authentication
 
-   > The app also works without the webhook — `syncLocalUser` middleware
-   > lazily creates/reads the local user record and checks Clerk's billing
-   > API directly on first request. The webhook just keeps things fresher
-   > and avoids an extra API call per request.
+1. Create an application at [Clerk Dashboard](https://dashboard.clerk.com/).
+2. Copy the Clerk **Publishable Key** and **Secret Key**.
+3. Add the publishable key to the frontend environment file and the secret key to the backend environment file.
+4. If using Clerk Billing, configure the `free` and `premium` plans. The premium plan slug should match `CLERK_PREMIUM_PLAN_SLUG`.
+5. Optionally configure the Clerk webhook at `/api/users/webhook` and set its signing secret as `CLERK_WEBHOOK_SECRET`.
 
-## 3. Run the backend
+### 4. Configure and run the backend
+
+Open a terminal in the project root:
 
 ```bash
 cd backend
-cp .env.example .env   # fill in DATABASE_URL, CLERK_SECRET_KEY, etc.
-npm install
-npm run migrate        # creates tables in Neon
-npm run dev             # http://localhost:5000
 ```
 
-## 4. Run the frontend
+Create the local environment file:
+
+```bash
+cp .env.example .env
+```
+
+On Windows PowerShell, use:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edit `backend/.env` and provide the required values:
+
+```env
+PORT=5000
+CLIENT_URL=http://localhost:5173
+DATABASE_URL=YOUR_POSTGRES_CONNECTION_STRING
+CLERK_SECRET_KEY=YOUR_CLERK_SECRET_KEY
+CLERK_PUBLISHABLE_KEY=YOUR_CLERK_PUBLISHABLE_KEY
+CLERK_WEBHOOK_SECRET=YOUR_CLERK_WEBHOOK_SECRET
+CLERK_PREMIUM_PLAN_SLUG=premium
+ADMIN_EMAILS=your-email@example.com
+```
+
+Then install dependencies, create the database tables, and start the backend:
+
+```bash
+npm install
+npm run migrate
+npm run dev
+```
+
+The backend runs at `http://localhost:5000`.
+
+### 5. Configure and run the frontend
+
+Open a second terminal from the project root:
 
 ```bash
 cd frontend
-cp .env.example .env   # fill in VITE_CLERK_PUBLISHABLE_KEY
-npm install
-npm run dev             # http://localhost:5173
 ```
 
-## Admin panel
+Create the frontend environment file:
 
-Set `ADMIN_EMAILS` in `backend/.env` to a comma-separated list of email
-addresses (e.g. `ADMIN_EMAILS=you@example.com`). Anyone signed in with a
-matching email gets an "Admin" link in the navbar and access to `/admin`,
-which lists **every** user and meeting on the deployment — not just their
-own — via admin-only backend routes (`/api/admin/*`) that are rejected with
-a 403 for everyone else. Leave `ADMIN_EMAILS` empty to disable the panel
-entirely. The check re-runs on every request, so editing the env var and
-restarting the backend takes effect immediately without touching the
-database.
+```bash
+cp .env.example .env
+```
 
-## How the real-time pieces fit together
+On Windows PowerShell:
 
-- **Socket.IO** is used purely for *signaling*: joining a room, exchanging
-  WebRTC SDP offers/answers and ICE candidates, broadcasting mute/camera
-  state, and relaying chat messages (which are also persisted to Postgres).
-- **WebRTC** (`frontend/src/hooks/useWebRTC.js`) does the actual media
-  transport: each participant opens a direct `RTCPeerConnection` to every
-  other participant (full mesh), so video/audio never passes through your
-  server. This scales well up to roughly 6–8 participants; beyond that,
-  consider an SFU (e.g. mediasoup, LiveKit) instead of mesh.
-- **Free STUN servers** (Google's) are used for NAT traversal. For
-  reliable production connectivity behind symmetric NATs/corporate
-  firewalls, add a TURN server and list it in `ICE_SERVERS`.
+```powershell
+Copy-Item .env.example .env
+```
 
-## Plan limits (server-enforced)
+Edit `frontend/.env`:
 
-Defined in `backend/src/utils/subscriptionLimits.js`:
+```env
+VITE_CLERK_PUBLISHABLE_KEY=YOUR_CLERK_PUBLISHABLE_KEY
+VITE_API_URL=http://localhost:5000
+VITE_SOCKET_URL=http://localhost:5000
+```
 
-| | Free | Premium |
-|---|---|---|
-| Participants/meeting | 4 | 50 |
-| Meeting length | 40 min (client should warn/leave; extend as needed) | Unlimited |
-| Meetings/day | 3 | Unlimited |
-| Chat history | 7 days | Unlimited |
+Install dependencies and start Vite:
 
-`createMeeting` checks the daily meeting count; `getMeetingByCode` and the
-socket `join-meeting` handler both check `max_participants` before letting
-someone in — so limits hold even if someone hits the API directly.
+```bash
+npm install
+npm run dev
+```
 
-## Deploying
+Open the local URL printed by Vite, normally `http://localhost:5173`.
 
-See [DEPLOY.md](./DEPLOY.md) for the actual step-by-step — Railway
-(backend) + Vercel (frontend) + your existing Neon database, using the
-`backend/railway.json` and `frontend/vercel.json` configs already in this repo.
+## Environment Variables
+
+### Backend
+
+| Variable | Purpose |
+|---|---|
+| `PORT` | Backend server port; defaults to `5000` |
+| `CLIENT_URL` | Frontend origin allowed by CORS and Socket.IO |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `CLERK_SECRET_KEY` | Clerk server-side secret key |
+| `CLERK_PUBLISHABLE_KEY` | Clerk publishable key |
+| `CLERK_WEBHOOK_SECRET` | Clerk webhook signing secret |
+| `CLERK_PREMIUM_PLAN_SLUG` | Clerk Premium plan slug; defaults to `premium` |
+| `ADMIN_EMAILS` | Comma-separated email addresses allowed to access `/admin` |
+
+### Frontend
+
+| Variable | Purpose |
+|---|---|
+| `VITE_CLERK_PUBLISHABLE_KEY` | Clerk publishable key |
+| `VITE_API_URL` | Backend API base URL |
+| `VITE_SOCKET_URL` | Socket.IO server URL |
+| `VITE_TURN_URL` | Optional TURN server URL for WebRTC |
+| `VITE_TURN_USERNAME` | Optional TURN username |
+| `VITE_TURN_CREDENTIAL` | Optional TURN credential |
+
+Do not commit `.env` files or expose secret keys. Use `.env.example` as a template and add real values only to your local environment or hosting provider's environment-variable settings.
+
+## Available Commands
+
+### Backend (`backend/`)
+
+| Command | Description |
+|---|---|
+| `npm install` | Install backend dependencies |
+| `npm run dev` | Run the backend with nodemon |
+| `npm start` | Start the backend |
+| `npm run migrate` | Create/update database tables using the migration script |
+
+### Frontend (`frontend/`)
+
+| Command | Description |
+|---|---|
+| `npm install` | Install frontend dependencies |
+| `npm run dev` | Start the Vite development server |
+| `npm run build` | Build the production frontend |
+| `npm run preview` | Preview the production build locally |
+
+## Admin Access
+
+To enable the admin dashboard, set `ADMIN_EMAILS` in `backend/.env` to one or more comma-separated email addresses:
+
+```env
+ADMIN_EMAILS=admin@example.com,another@example.com
+```
+
+A signed-in user whose email matches this list can access `/admin`. Leave the variable empty to disable admin access.
+
+## WebRTC and TURN Server
+
+MeetSync uses WebRTC for peer-to-peer media connections and Socket.IO for signaling. The project can use free STUN servers, but some networks require a TURN server to establish reliable connections.
+
+To configure an optional TURN service, set `VITE_TURN_URL`, `VITE_TURN_USERNAME`, and `VITE_TURN_CREDENTIAL` in the frontend environment. The repository's `DEPLOY_UPDATES.md` contains additional TURN and deployment notes.
+
+## Deployment
+
+The repository includes deployment configuration files for Railway (`backend/railway.json`) and Vercel (`frontend/vercel.json`). Configure the required environment variables on each hosting platform and point the frontend to the deployed backend URL.
+
+For the project's existing deployment/update walkthrough, see [DEPLOY_UPDATES.md](./DEPLOY_UPDATES.md).
+
+## Troubleshooting
+
+- **Database connection error:** Check `DATABASE_URL`, network access, and the Neon connection string.
+- **Clerk authentication does not work:** Confirm the publishable and secret keys are from the same Clerk application and that the frontend key is set correctly.
+- **Frontend cannot reach the backend:** Check `VITE_API_URL`, `VITE_SOCKET_URL`, and backend `CLIENT_URL`.
+- **Video call does not connect:** Test with both participants on different networks and configure a TURN server if necessary.
+- **Changes do not appear after deployment:** Check the deployment logs and hard-refresh the browser.
+
+## License
+
+No license file is currently included in this repository. Add a `LICENSE` file if you intend to publish the project under a specific open-source license.
